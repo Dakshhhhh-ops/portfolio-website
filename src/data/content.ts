@@ -64,7 +64,7 @@ export const site = {
   marquee: ['Agentic AI', 'Verified, not guessed', 'Cloud-native', 'Security-first', 'Human in the loop', 'Evals, not vibes'],
   /** Lights up word by word as you scroll. `*wrapped*` words are set in the italic serif. */
   statement:
-    "I'm Daksh, a third-year engineer at NIT Hamirpur building *secure, cloud-native software* and *AI agents that check their own work.* I work across backend systems and AWS, and I like shipping real products against tight deadlines. That habit has won me *two hackathons* so far.",
+    "I'm Daksh, a third-year engineer at NIT Hamirpur building *secure, cloud-native software* and *AI agents that check their own work.* I work across backend systems and AWS, and I like shipping real products against tight deadlines. That habit has won me *three hackathons* so far.",
   about: {
     title: 'Engineer by training, *builder by habit.*',
     facts: [
@@ -292,7 +292,7 @@ export const archive: ArchiveItem[] = [
   },
   {
     title: 'DrishtiAI',
-    kind: 'Offline sight assistant for blind people · Hindi + English',
+    kind: 'Offline sight assistant for blind people · Winner, Hacktoberfest × ISTE',
     year: '2026',
     stack: ['Qwen3-VL', 'YOLOX', 'Whisper', 'Piper'],
     href: 'https://github.com/Dakshhhhh-ops/hacktober',
@@ -319,6 +319,12 @@ export const highlights: Highlight[] = [
     title: 'Slab Hackathon',
     detail: 'First among 100+ teams. Hosted by GDG on Campus NIT Hamirpur with WebCMD.',
     colors: lime,
+  },
+  {
+    stat: 'Winner',
+    title: 'Hacktoberfest × ISTE',
+    detail: 'DrishtiAI, an offline sight assistant for blind and low-vision people, built solo, won the hackathon.',
+    colors: yellow,
   },
   {
     stat: '204/204',
