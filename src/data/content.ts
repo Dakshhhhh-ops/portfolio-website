@@ -2,9 +2,11 @@
  * Everything the site says lives in this file.
  * Edit the values below — no need to touch the components.
  */
+import canaryShot from '../assets/canary.webp'
 import drishtiShot from '../assets/drishti.webp'
 import intentShot from '../assets/intent.webp'
 import migrationShot from '../assets/migration-desk.webp'
+import novaShot from '../assets/nova.webp'
 import sifTraceShot from '../assets/sif-trace.webp'
 import ulyssesShot from '../assets/ulysses.webp'
 import underpassShot from '../assets/underpass.webp'
@@ -91,43 +93,25 @@ const yellow: Colors = { c1: '#ffd60a', c2: '#4a3a00', ink: '#141100' }
 /** Shown as stacking cards, in this order. */
 export const projects: Project[] = [
   {
-    title: 'Intent Replay',
-    word: 'Intent',
-    kind: 'Flight recorder that fact-checks AI coding agents',
-    context: 'Build With AI: Basics · Devpost',
+    title: 'Ulysses',
+    kind: 'Signed stop rules for AI agents running A/B tests',
+    context: 'Toggle Wars · Flagsmith × WeMakeDevs',
     description:
-      'Your coding agent says "all tests pass". Intent Replay reads its own session log and checks every claim against the commands that really ran, then shows the step that proves it. It replays the run as a scrubbable tape, blames each changed line on the step that wrote it, and as a Claude Code Stop hook sends a false "done" back with the evidence.',
+      'Flagsmith says "Winning". Should your agent ship? Ulysses binds it to a stop rule the owner signs, with a key or a passkey, before any data exists. Between the looks it cannot even read the chance to win, so it cannot wait for a lucky number. Ships a read-only check, a GitHub Action and an agent skill, and opened two upstream PRs in Flagsmith.',
     metrics: [
-      { value: '88', label: 'real agent sessions audited' },
-      { value: '553', label: 'claims checked' },
-      { value: '12', label: 'false claims caught' },
+      { value: '2%', label: 'false ships on real users, from 18.3%' },
+      { value: '280/280', label: 'arms re-derived offline' },
+      { value: '2', label: 'upstream PRs to Flagsmith' },
     ],
-    stack: ['TypeScript', 'Node.js', 'Claude Code hooks', 'Codex', 'HTML', 'CSS'],
+    stack: ['Python', 'Flagsmith', 'Ed25519', 'WebAuthn passkeys', 'GitHub Actions', 'JavaScript'],
     links: [
-      { label: 'Live demo', href: 'https://dakshhhhh-ops.github.io/intent/' },
-      { label: 'Video', href: 'https://www.youtube.com/watch?v=UKzPYKwQJnM' },
-      { label: 'GitHub', href: 'https://github.com/Dakshhhhh-ops/intent' },
+      { label: 'Live demo', href: 'https://dakshhhhh-ops.github.io/ulysses/' },
+      { label: 'Video', href: 'https://youtu.be/e1GH-fN1MRQ' },
+      { label: 'GitHub', href: 'https://github.com/Dakshhhhh-ops/ulysses' },
     ],
     mock: 'browser',
-    colors: orange,
-    image: { src: intentShot, alt: 'Intent Replay landing page: "All tests pass." Prove it.' },
-  },
-  {
-    title: 'WhyChain',
-    kind: 'Agent that explains why a supply-chain problem happened',
-    context: 'Nebius × NVIDIA Global AI Hackathon',
-    description:
-      'When deliveries go late, the answer is spread across orders, seller exports, reviews and the news. WhyChain investigates it in minutes: each cause with its share of the problem, the red herrings it ruled out, and what to do, in money. Nemotron reads, plans and quotes; it never produces a number. Every figure comes from code and traces back to the SQL behind it.',
-    metrics: [
-      { value: '99,441', label: 'real orders investigated' },
-      { value: '72.7%', label: 'of the late spike traced to carriers' },
-      { value: '5–9', label: 'model calls per investigation' },
-    ],
-    stack: ['Python', 'NVIDIA Nemotron', 'Nebius Token Factory', 'Multi-agent', 'SQL', 'OR-Tools', 'TypeScript', 'Docker'],
-    links: [{ label: 'GitHub', href: 'https://github.com/Dakshhhhh-ops/whychain-nebius' }],
-    mock: 'browser',
-    colors: mint,
-    image: { src: whychainShot, alt: 'WhyChain control tower with a late-delivery investigation' },
+    colors: sand,
+    image: { src: ulyssesShot, alt: 'Ulysses: an agent that cannot ship on a lucky number' },
   },
   {
     title: 'OptiAgent',
@@ -154,73 +138,84 @@ export const projects: Project[] = [
     colors: violet,
   },
   {
-    title: 'Ghost Data Audit',
-    word: 'Ghost',
-    kind: 'Agent that proves whether deleted personal data is really gone',
-    context: 'HackerRank Orchestrate',
+    title: 'Nova',
+    kind: 'Medication safety for older adults on Alexa+',
+    context: 'Build, Ship, Shape · Amazon Alexa+ track',
     description:
-      'A "deleted" user often lives on in replicas, exports, logs and backups that quietly restore it. This agent audits 518 deletion requests across 94 evidence files in ten log formats and screenshots: it checks intent, resolves identity through renamed e-mails, finds every copy, judges the state at audit time from evidence rather than reported status, and writes an ordered plan to finish the job.',
+      'A care circle on Alexa+ that catches medication mistakes before they happen. Amazon Nova reads a new prescription and an old pill bottle held up to the Echo Show, reconciles them with the care plan, and nothing changes until a caregiver approves. It speaks first: reminders, follow-ups, and an alert to the family when a dose is missed.',
     metrics: [
-      { value: '32/32', label: 'case status correct' },
-      { value: '0.992', label: 'step F1' },
-      { value: '19/19', label: 'behaviour checks' },
+      { value: 'MCP', label: 'server for Alexa+' },
+      { value: '3', label: 'devices · 2 Echo Shows + Ring' },
+      { value: '3-tier', label: 'fallback · Bedrock → Ollama → rules' },
     ],
-    stack: ['Python', 'SQLite', 'Groq gpt-oss-120b', 'Claude', 'Vision models', 'PyMuPDF'],
-    links: [{ label: 'GitHub', href: 'https://github.com/Dakshhhhh-ops/orchestrate' }],
+    stack: ['Python', 'MCP', 'Amazon Nova', 'Bedrock', 'Polly', 'Ollama', 'Docker'],
+    links: [
+      { label: 'Live demo', href: 'https://nova-6kte.onrender.com' },
+      { label: 'Video', href: 'https://youtu.be/moWaHEvPZAU' },
+      { label: 'GitHub', href: 'https://github.com/Dakshhhhh-ops/nova' },
+    ],
     mock: 'browser',
-    terminal: [
-      '$ python code/main.py',
-      '- parsing 94 evidence files · 10 log dialects',
-      '- intent: model + multilingual rules',
-      '! case_24 reported COMPLETE · profile still in replica',
-      '+ case_25 reported FAILED · evidence shows gone',
-      '+ 518 plans written · output.csv',
-      '+ eval: 32/32 status · F1 0.992',
-    ],
-    colors: coal,
+    colors: blue,
+    image: { src: novaShot, alt: 'Nova: care that speaks first, on an Echo Show' },
   },
   {
-    title: 'Ulysses',
-    kind: 'Signed stop rules for AI agents running A/B tests',
-    context: 'Toggle Wars · Flagsmith × WeMakeDevs',
+    title: 'Intent Replay',
+    word: 'Intent',
+    kind: 'Flight recorder that fact-checks AI coding agents',
+    context: 'Build With AI: Basics · Devpost',
     description:
-      'Flagsmith says "Winning". Should your agent ship? Ulysses binds it to a stop rule the owner signs, with a key or a passkey, before any data exists. Between the looks it cannot even read the chance to win, so it cannot wait for a lucky number. Ships a read-only check, a GitHub Action and an agent skill, and opened two upstream PRs in Flagsmith.',
+      'Your coding agent says "all tests pass". Intent Replay reads its own session log and checks every claim against the commands that really ran, then shows the step that proves it. It replays the run as a scrubbable tape, blames each changed line on the step that wrote it, and as a Claude Code Stop hook sends a false "done" back with the evidence.',
     metrics: [
-      { value: '2%', label: 'false ships on real users, from 18.3%' },
-      { value: '280/280', label: 'arms re-derived offline' },
-      { value: '2', label: 'upstream PRs to Flagsmith' },
+      { value: '88', label: 'real agent sessions audited' },
+      { value: '553', label: 'claims checked' },
+      { value: '12', label: 'false claims caught' },
     ],
-    stack: ['Python', 'Flagsmith', 'Ed25519', 'WebAuthn passkeys', 'GitHub Actions', 'JavaScript'],
+    stack: ['TypeScript', 'Node.js', 'Claude Code hooks', 'Codex', 'HTML', 'CSS'],
     links: [
-      { label: 'Live demo', href: 'https://dakshhhhh-ops.github.io/ulysses/' },
-      { label: 'Video', href: 'https://youtu.be/e1GH-fN1MRQ' },
-      { label: 'GitHub', href: 'https://github.com/Dakshhhhh-ops/ulysses' },
+      { label: 'Live demo', href: 'https://dakshhhhh-ops.github.io/intent/' },
+      { label: 'Video', href: 'https://www.youtube.com/watch?v=UKzPYKwQJnM' },
+      { label: 'GitHub', href: 'https://github.com/Dakshhhhh-ops/intent' },
     ],
     mock: 'browser',
-    colors: sand,
-    image: { src: ulyssesShot, alt: 'Ulysses: an agent that cannot ship on a lucky number' },
+    colors: orange,
+    image: { src: intentShot, alt: 'Intent Replay landing page: "All tests pass." Prove it.' },
   },
   {
-    title: 'Crypto Migration Desk',
-    word: 'PQC',
-    kind: 'Agents that migrate a company to post-quantum crypto',
-    context: 'Flip the Switch · WeMakeDevs',
+    title: 'Canary',
+    kind: 'Agents that catch paid crypto pump-and-dumps',
+    context: 'BLI Legal Tech Hackathon 2 · DoraHacks',
     description:
-      'A scanner finds weak crypto; only people know what a fix would break. Agents take each finding to the engineer who owns the code in its own chat room, write the fix, and a second agent on another model reviews it. Only the security lead can ship, and the approval is signed with ML-DSA-65. Switch, not the agents, turns everyone else away.',
+      'Influencers get paid to hype a coin, insiders cash out, fans lose. Canary\'s agents spot paid promoters converging on the same coin, record the proof on-chain through a Chainlink CRE workflow, and a voice hotline helps victims find their purchase and draft complaints under US, UK, EU or Indian law. Replays two real SEC cases step by step.',
     metrics: [
-      { value: '3', label: 'live runs · nothing scripted' },
-      { value: '5/6', label: 'findings shipped in run 3' },
-      { value: 'ML-DSA-65', label: 'signed approvals' },
+      { value: '10', label: 'agents per case' },
+      { value: '2', label: 'real SEC cases replayed' },
+      { value: '4', label: 'jurisdictions for complaints' },
     ],
-    stack: ['JavaScript', 'Node.js', 'Switch', 'Multi-agent', 'ML-DSA', 'GitHub Actions'],
+    stack: ['TypeScript', 'Next.js', 'Solidity', 'Chainlink CRE', 'Ethereum', 'Voice AI'],
     links: [
-      { label: 'Live demo', href: 'https://dakshhhhh-ops.github.io/fliptheswitch/' },
-      { label: 'Video', href: 'https://youtu.be/ek7ZocUh9q8' },
-      { label: 'GitHub', href: 'https://github.com/Dakshhhhh-ops/fliptheswitch' },
+      { label: 'Live demo', href: 'https://canary.3-26-157-118.sslip.io' },
+      { label: 'GitHub', href: 'https://github.com/Dakshhhhh-ops/canary' },
     ],
     mock: 'browser',
-    colors: lime,
-    image: { src: migrationShot, alt: 'Crypto Migration Desk: your encryption has an expiry date' },
+    colors: yellow,
+    image: { src: canaryShot, alt: 'Canary replaying the EthereumMax case: +484% rise, -91% fall, 8,671 wallets' },
+  },
+  {
+    title: 'WhyChain',
+    kind: 'Agent that explains why a supply-chain problem happened',
+    context: 'Nebius × NVIDIA Global AI Hackathon',
+    description:
+      'When deliveries go late, the answer is spread across orders, seller exports, reviews and the news. WhyChain investigates it in minutes: each cause with its share of the problem, the red herrings it ruled out, and what to do, in money. Nemotron reads, plans and quotes; it never produces a number. Every figure comes from code and traces back to the SQL behind it.',
+    metrics: [
+      { value: '99,441', label: 'real orders investigated' },
+      { value: '72.7%', label: 'of the late spike traced to carriers' },
+      { value: '5–9', label: 'model calls per investigation' },
+    ],
+    stack: ['Python', 'NVIDIA Nemotron', 'Nebius Token Factory', 'Multi-agent', 'SQL', 'OR-Tools', 'TypeScript', 'Docker'],
+    links: [{ label: 'GitHub', href: 'https://github.com/Dakshhhhh-ops/whychain-nebius' }],
+    mock: 'browser',
+    colors: mint,
+    image: { src: whychainShot, alt: 'WhyChain control tower with a late-delivery investigation' },
   },
 ]
 
@@ -236,6 +231,23 @@ export type ArchiveItem = {
 
 /** Shorter list under the featured work. Hovering a row shows its preview. */
 export const archive: ArchiveItem[] = [
+  {
+    title: 'Crypto Migration Desk',
+    kind: 'Agents that migrate a company to post-quantum crypto · Flip the Switch',
+    year: '2026',
+    stack: ['JavaScript', 'Switch', 'ML-DSA'],
+    href: 'https://github.com/Dakshhhhh-ops/fliptheswitch',
+    colors: lime,
+    image: { src: migrationShot, alt: 'Crypto Migration Desk landing page' },
+  },
+  {
+    title: 'Ghost Data Audit',
+    kind: 'Agent that proves deleted personal data is gone · HackerRank Orchestrate',
+    year: '2026',
+    stack: ['Python', 'SQLite', 'Groq', 'Vision'],
+    href: 'https://github.com/Dakshhhhh-ops/orchestrate',
+    colors: coal,
+  },
   {
     title: 'AgentGuard',
     kind: 'Runtime security control plane for AI agents',
