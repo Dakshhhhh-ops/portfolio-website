@@ -2,15 +2,15 @@
  * Everything the site says lives in this file.
  * Edit the values below — no need to touch the components.
  */
-import canaryShot from '../assets/canary.webp'
-import drishtiShot from '../assets/drishti.webp'
-import intentShot from '../assets/intent.webp'
-import migrationShot from '../assets/migration-desk.webp'
-import novaShot from '../assets/nova.webp'
-import sifTraceShot from '../assets/sif-trace.webp'
-import ulyssesShot from '../assets/ulysses.webp'
-import underpassShot from '../assets/underpass.webp'
-import whychainShot from '../assets/whychain.webp'
+import canaryShot from './assets/canary.webp'
+import drishtiShot from './assets/drishti.webp'
+import intentShot from './assets/intent.webp'
+import migrationShot from './assets/migration-desk.webp'
+import novaShot from './assets/nova.webp'
+import sifTraceShot from './assets/sif-trace.webp'
+import ulyssesShot from './assets/ulysses.webp'
+import underpassShot from './assets/underpass.webp'
+import whychainShot from './assets/whychain.webp'
 
 export type Colors = { c1: string; c2: string; ink: string }
 
@@ -23,7 +23,8 @@ export type Project = {
   context?: string
   role?: string
   description: string
-  metrics?: { value: string; label: string }[]
+  /** built: a fact about what was built, not a measured result, so it is never stamped Verified. */
+  metrics?: { value: string; label: string; built?: true }[]
   stack: string[]
   links: { label: string; href: string }[]
   /** Placeholder artwork style, used until `image` is set */
@@ -49,7 +50,7 @@ export type Highlight = {
 export const site = {
   name: 'Daksh',
   fullName: 'Daksh Wadhwa',
-  role: 'Software Engineering Student',
+  role: 'Electrical Engineering Student',
   resume: '/resume.pdf',
   location: 'NIT Hamirpur, IN',
   timeZone: 'Asia/Kolkata',
@@ -101,7 +102,7 @@ export const projects: Project[] = [
     metrics: [
       { value: '2%', label: 'false ships on real users, from 18.3%' },
       { value: '280/280', label: 'arms re-derived offline' },
-      { value: '2', label: 'upstream PRs to Flagsmith' },
+      { value: '2', label: 'upstream PRs to Flagsmith', built: true },
     ],
     stack: ['Python', 'Flagsmith', 'Ed25519', 'WebAuthn passkeys', 'GitHub Actions', 'JavaScript'],
     links: [
@@ -144,9 +145,9 @@ export const projects: Project[] = [
     description:
       'A care circle on Alexa+ that catches medication mistakes before they happen. Amazon Nova reads a new prescription and an old pill bottle held up to the Echo Show, reconciles them with the care plan, and nothing changes until a caregiver approves. It speaks first: reminders, follow-ups, and an alert to the family when a dose is missed.',
     metrics: [
-      { value: 'MCP', label: 'server for Alexa+' },
-      { value: '3', label: 'devices · 2 Echo Shows + Ring' },
-      { value: '3-tier', label: 'fallback · Bedrock → Ollama → rules' },
+      { value: 'MCP', label: 'server for Alexa+', built: true },
+      { value: '3', label: 'devices · 2 Echo Shows + Ring', built: true },
+      { value: '3-tier', label: 'fallback · Bedrock → Ollama → rules', built: true },
     ],
     stack: ['Python', 'MCP', 'Amazon Nova', 'Bedrock', 'Polly', 'Ollama', 'Docker'],
     links: [
@@ -187,9 +188,9 @@ export const projects: Project[] = [
     description:
       'Influencers get paid to hype a coin, insiders cash out, fans lose. Canary\'s agents spot paid promoters converging on the same coin, record the proof on-chain through a Chainlink CRE workflow, and a voice hotline helps victims find their purchase and draft complaints under US, UK, EU or Indian law. Replays two real SEC cases step by step.',
     metrics: [
-      { value: '10', label: 'agents per case' },
-      { value: '2', label: 'real SEC cases replayed' },
-      { value: '4', label: 'jurisdictions for complaints' },
+      { value: '10', label: 'agents per case', built: true },
+      { value: '2', label: 'real SEC cases replayed', built: true },
+      { value: '4', label: 'jurisdictions for complaints', built: true },
     ],
     stack: ['TypeScript', 'Next.js', 'Solidity', 'Chainlink CRE', 'Ethereum', 'Voice AI'],
     links: [
@@ -209,7 +210,7 @@ export const projects: Project[] = [
     metrics: [
       { value: '99,441', label: 'real orders investigated' },
       { value: '72.7%', label: 'of the late spike traced to carriers' },
-      { value: '5–9', label: 'model calls per investigation' },
+      { value: '5–9', label: 'model calls per investigation', built: true },
     ],
     stack: ['Python', 'NVIDIA Nemotron', 'Nebius Token Factory', 'Multi-agent', 'SQL', 'OR-Tools', 'TypeScript', 'Docker'],
     links: [{ label: 'GitHub', href: 'https://github.com/Dakshhhhh-ops/whychain-nebius' }],
@@ -346,6 +347,12 @@ export const highlights: Highlight[] = [
   },
 ]
 
+/** Certificates: put the image in src/assets/certificates, import it above, add a line. The section stays hidden while this is empty. */
+export const certificates: { title: string; issuer: string; year: string; image: string }[] = []
+
+/** Hackathon wins listed above. */
+export const wins = highlights.filter(h => /^(1st|Winner)$/.test(h.stat)).length
+
 export const toolkit = [
   { title: 'Applied AI', description: 'Agents with LangGraph, Strands and MCP. RAG with LangChain and FAISS. Local and hosted LLMs via Ollama, Groq and Bedrock, including vision models.' },
   { title: 'Verified AI', description: 'LLMs fill typed structures, code does the maths. Grounding checks, OR-Tools solvers, evaluation suites and human approval gates.' },
@@ -370,9 +377,6 @@ export const roles = [
   },
 ]
 
-export const nav = [
-  { label: 'Work', href: '#work' },
-  { label: 'Highlights', href: '#highlights' },
-  { label: 'About', href: '#about' },
-  { label: 'Toolkit', href: '#toolkit' },
-]
+
+/** URL-safe id for a project, e.g. "Intent Replay" -> "intent-replay" */
+export const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')

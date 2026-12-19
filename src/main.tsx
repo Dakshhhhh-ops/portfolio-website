@@ -1,15 +1,20 @@
 import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import 'lenis/dist/lenis.css'
-import './styles/global.css'
+import { createRoot, hydrateRoot } from 'react-dom/client'
+import '@fontsource/martian-mono/latin-400.css'
+import '@fontsource/martian-mono/latin-500.css'
+import './styles.css'
 import App from './App'
 
-// Always start at the top so the intro plays from the beginning
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
-window.scrollTo(0, 0)
 
-createRoot(document.getElementById('root')!).render(
+const root = document.getElementById('root')!
+const app = (
   <StrictMode>
     <App />
-  </StrictMode>,
+  </StrictMode>
 )
+// Production HTML is prerendered (see prerender.mjs); dev starts empty.
+// Hydrate only when the baked page is this URL's; a host fallback (404.html for /nope, or index.html) is redrawn instead.
+const clean = (p: string) => p.replace(/(\.html)?\/*$/, '') || '/'
+if (root.hasChildNodes() && clean(root.dataset.url || '') === clean(location.pathname)) hydrateRoot(root, app)
+else { root.replaceChildren(); createRoot(root).render(app) }
