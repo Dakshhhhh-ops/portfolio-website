@@ -51,7 +51,7 @@ export const site = {
   name: 'Daksh',
   fullName: 'Daksh Wadhwa',
   role: 'Electrical Engineering Student',
-  resume: '/resume.pdf',
+  resume: '', // e.g. '/resume.pdf'; the button stays hidden while this is empty
   location: 'NIT Hamirpur, IN',
   timeZone: 'Asia/Kolkata',
   timeZoneLabel: 'IST',

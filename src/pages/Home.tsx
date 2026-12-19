@@ -258,7 +258,7 @@ export default function Home() {
               <a className="contact__mail" href={`mailto:${site.email}`}>{site.email}</a>
               <p className="contact__row">
                 <button type="button" className="btn btn--blue" onClick={copy}>{copied ? 'Copied ✓' : 'Copy address'}</button>
-                <a className="btn" href={site.resume} target="_blank" rel="noreferrer">Résumé ↗<span className="sr-only"> (PDF, opens in a new tab)</span></a>
+                {site.resume && <a className="btn" href={site.resume} target="_blank" rel="noreferrer">Résumé ↗<span className="sr-only"> (PDF, opens in a new tab)</span></a>}
                 <span className="sr-only" aria-live="polite">{copied ? 'Email address copied' : ''}</span>
               </p>
               <ul className="contact__social">
