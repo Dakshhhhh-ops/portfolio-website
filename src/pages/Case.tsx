@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react'
 import gsap from 'gsap'
 import { projects, type Project } from '../content'
 import { Link, caseHref, useRouter } from '../router'
-import { NextLink, SETTLE, isBaseline, useReduced } from '../shared'
+import { NextLink, SETTLE, useReduced } from '../shared'
 import './Case.css'
 
 /** Trackpad inertia keeps sending wheel events after a swipe fires; swallow them until the wheel goes quiet. */
@@ -54,17 +54,18 @@ function useCaseSwipe(main: RefObject<HTMLElement | null>, nextTo: string, prevT
       else show(0)
       live = false
     }
+    const onCancel = () => { live = false; show(0) } // the browser took the gesture: never change page
     el.addEventListener('wheel', onWheel, { passive: false })
     el.addEventListener('touchstart', onStart, { passive: true })
     el.addEventListener('touchmove', onMove, { passive: true })
     el.addEventListener('touchend', onEnd, { passive: true })
-    el.addEventListener('touchcancel', onEnd, { passive: true })
+    el.addEventListener('touchcancel', onCancel, { passive: true })
     return () => {
       el.removeEventListener('wheel', onWheel)
       el.removeEventListener('touchstart', onStart)
       el.removeEventListener('touchmove', onMove)
       el.removeEventListener('touchend', onEnd)
-      el.removeEventListener('touchcancel', onEnd)
+      el.removeEventListener('touchcancel', onCancel)
       clearTimeout(idle)
       show(0)
     }
@@ -88,13 +89,13 @@ export default function Case({ project: p, index }: { project: Project; index: n
   }, [reduced])
 
   return (
-    <main id="main" ref={main} className="page page--paper case">
+    <main id="main" tabIndex={-1} ref={main} className="page page--paper case">
       {/* Swipe progress, pinned to the screen edge it points at so it shows without scrolling. */}
       <span className="case__edge case__edge--prev" aria-hidden="true"><span className="case__ring">←</span><span className="case__edge-title">{prev.title}</span></span>
       <span className="case__edge case__edge--next" aria-hidden="true"><span className="case__ring">→</span><span className="case__edge-title">{next.title}</span></span>
       <section className="case__hero">
         <header className="case__head">
-          <p className="case__n">{String(index + 1).padStart(2, '0')} / {String(projects.length).padStart(2, '0')}{p.context && <span>{p.context}</span>}</p>
+          <p className="case__n">{String(index + 1).padStart(2, '0')} / {String(projects.length).padStart(2, '0')}<span>{p.context && `${p.context} · `}{p.built}</span></p>
           <h1 className="case__title" tabIndex={-1}>{p.title}</h1>
           <p className="case__kind">{p.kind}</p>
           <div className="case__copy">
@@ -108,19 +109,18 @@ export default function Case({ project: p, index }: { project: Project; index: n
         </header>
 
         <div className="case__shot">
-          {p.image
-            ? <img src={p.image.src} alt={p.image.alt} width={1440} height={900} />
-            : <p className="term">{p.terminal?.map(l => <span key={l} className={l[0] === '-' ? 'mute' : ''}>{l}</span>)}</p>}
+          <img {...p.image} sizes="(max-width: 860px) 92vw, 70rem" width={1440} height={900} />
         </div>
 
-        {p.metrics && (
-          <>
-            <h2 className="sr-only">Results</h2>
-            <ul className="case__nums">
-              {p.metrics.map(m => <li key={m.label} className={isBaseline(m.label) ? 'is-base' : undefined}><b>{m.value}</b> <span>{m.label}</span></li>)}
-            </ul>
-          </>
-        )}
+        <h2 className="sr-only">Results</h2>
+        <ul className="case__nums">
+          {p.metrics.map(m => <li key={m.label} className={m.baseline && 'is-base'}><b>{m.value}</b> <span>{m.label}</span></li>)}
+        </ul>
+
+        <div className="case__notes">
+          <div><h2>The hard call</h2><p>{p.decision}</p></div>
+          <div><h2>Where it falls short</h2><p>{p.limits}</p></div>
+        </div>
 
         <div className="case__stack">
           <h2>Built with</h2>

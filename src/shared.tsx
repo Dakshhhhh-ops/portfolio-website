@@ -25,20 +25,9 @@ export function useClock() {
   return t
 }
 
-/** `*wrapped*` words are set in the italic serif. */
+/** `*wrapped*` words become <em>. */
 export function rich(text: string): ReactNode[] {
   return text.split('*').map((part, i) => (i % 2 ? <em key={i}>{part}</em> : <Fragment key={i}>{part}</Fragment>))
-}
-
-/** A baseline (e.g. "same LLM, unverified") is the number a result is measured against, not a result. */
-export const isBaseline = (label: string) => /unverified|baseline/i.test(label)
-
-/** "2 measured · 1 baseline · 3 built", zero counts left out, so a page never boasts "0 measured". */
-export function proofCount(m: { label: string; built?: boolean }[]) {
-  const base = m.filter(x => isBaseline(x.label)).length
-  const built = m.filter(x => x.built).length
-  return ([[m.length - base - built, 'measured'], [base, 'baseline'], [built, 'built']] as const)
-    .filter(([n]) => n > 0).map(([n, w]) => `${n} ${w}`).join(' · ')
 }
 
 /**

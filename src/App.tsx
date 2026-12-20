@@ -2,13 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEv
 import { flushSync } from 'react-dom'
 import gsap from 'gsap'
 import { projects, wins } from './content'
-import { scrollToId } from './scroll'
-import { Link, RouterContext, match, titleFor, useRouter, type Route } from './router'
-import { proofCount, useReduced } from './shared'
+import { scrollToId, scroller } from './scroll'
+import { Link, RouterContext, match, headFor, titleFor, useRouter, type Route } from './router'
+import { useReduced } from './shared'
 import Home from './pages/Home'
 import Case from './pages/Case'
 
-const SECTIONS = [['work', 'Work'], ['record', 'Record'], ['about', 'About'], ['contact', 'Contact']] as const
+const SECTIONS = [['work', 'Work'], ['wins', 'Wins'], ['about', 'About'], ['contact', 'Contact']] as const
 
 function Header() {
   const { path } = useRouter()
@@ -17,11 +17,14 @@ function Header() {
   const glide = (id: string) => (e: MouseEvent) => {
     if (r !== 'home' || e.metaKey || e.ctrlKey || e.shiftKey) return
     e.preventDefault()
+    // keep the section in the address, so it can be shared and Back returns to where you were
+    const to = id === 'top' ? '/' : `/#${id}`
+    if (to !== location.pathname + location.hash) { history.replaceState({ ...history.state, y: scrollY }, ''); history.pushState(null, '', to) }
     scrollToId(id)
   }
   return (
     <header className={`header ${r === 'case' ? 'header--solid header--paper' : 'header--over'}`}>
-      <Link className="header__mark" to="/" onClick={glide('top')}>daksh <em>wadhwa</em></Link>
+      <Link className="header__mark" to="/" onClick={glide('top')}>daksh<em> wadhwa</em></Link>
       <nav aria-label="Sections">
         {SECTIONS.map(([id, label]) => <Link key={id} to={`/#${id}`} onClick={glide(id)}>{label}</Link>)}
       </nav>
@@ -33,7 +36,7 @@ function Header() {
 function destFact(r: Route): string {
   switch (r.name) {
     case 'home': return `${projects.length} case studies · ${wins} hackathon wins`
-    case 'case': return proofCount(r.project.metrics ?? [])
+    case 'case': return r.project.context ?? r.project.built
     default: return ''
   }
 }
@@ -84,8 +87,10 @@ export default function App({ url = '/' }: { url?: string }) {
   const busy = useRef(false)
   const firstPaint = useRef(true)
   const queued = useRef<string | null>(null)
+  const shown = useRef(path)
+  shown.current = path
   const goRef = useRef<(to: string, push?: boolean) => void>(() => {})
-  const restoreY = useRef(0) // Back/Forward: where that page was scrolled (kept in its history.state)
+  const restoreY = useRef(typeof window === 'undefined' ? 0 : history.state?.y ?? 0) // Reload, Back/Forward: where that page was scrolled (kept in its history.state)
 
   // Page change: a colour block wipes up with the destination's name, the page swaps under it, the block leaves.
   const go = useCallback(
@@ -156,15 +161,22 @@ export default function App({ url = '/' }: { url?: string }) {
   useLayoutEffect(() => { if (restoreY.current) scrollTo(0, restoreY.current) }, [path])
 
   useEffect(() => {
-    const pop = () => go(location.pathname, false)
+    const pop = () => {
+      // same page, other #hash (skip link, section links): no page change, only a scroll
+      if (location.pathname === shown.current && !busy.current) {
+        const y = history.state?.y
+        if (y != null) scroller.lenis ? scroller.lenis.scrollTo(y, { immediate: true, force: true }) : scrollTo(0, y)
+        return
+      }
+      go(location.pathname, false)
+    }
     addEventListener('popstate', pop)
     return () => removeEventListener('popstate', pop)
   }, [go])
 
   // After a page change: title, and focus to the new page's heading so keyboard and screen-reader users land there.
   useEffect(() => {
-    const t = titleFor(path)
-    document.title = t === 'Daksh Wadhwa' ? 'Daksh Wadhwa · Shipped. Proven.' : `${t} · Daksh Wadhwa`
+    document.title = headFor(path).title
     if (firstPaint.current) { firstPaint.current = false; return }
     document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true })
   }, [path])
@@ -182,20 +194,14 @@ export default function App({ url = '/' }: { url?: string }) {
   return (
     <RouterContext.Provider value={{ path, go }}>
       <a className="skip" href="#main">Skip to content</a>
-      <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
-        <filter id="ink">
-          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4" />
-          <feDisplacementMap in="SourceGraphic" scale="1.6" />
-        </filter>
-      </svg>
       <Header />
       {r.name === 'home' && <Home />}
       {r.name === 'case' && <Case key={r.project.title} project={r.project} index={r.index} />}
       {r.name === 'notfound' && (
-        <main id="main" className="page page--fixed page--ink notfound">
+        <main id="main" tabIndex={-1} className="page page--fixed page--ink notfound">
           <h1 tabIndex={-1}>404</h1>
           <p className="mono">Nothing lives at {path}.</p>
-          <Link className="pill pill--line" to="/">Back to the start</Link>
+          <Link className="btn btn--blue" to="/">Back to the start</Link>
         </main>
       )}
       <p className="sr-only" aria-live="polite">{announce}</p>
@@ -208,7 +214,7 @@ export default function App({ url = '/' }: { url?: string }) {
         {/* the halftone on the shard faces: one static composited layer, shown while the shards are locked together */}
         {!reduced && <span className="wipe__dots" />}
         <span className="wipe__mask"><span className="wipe__label">{label.name}</span></span>
-        <span className="wipe__check mono">{label.fact}</span>
+        <span className="wipe__check">{label.fact}</span>
       </div>
     </RouterContext.Provider>
   )

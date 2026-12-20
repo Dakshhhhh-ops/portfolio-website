@@ -10,6 +10,7 @@ Built with React, TypeScript and Vite. The portrait is about 55,000 points drawn
 npm install
 npm run dev
 npm run build
+npm test        # browser checks against the build (needs Chrome)
 ```
 
 Text and projects live in `src/content.ts`.

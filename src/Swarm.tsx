@@ -68,14 +68,14 @@ const points = () => (cached ??= (async () => {
   c2.drawImage(img, ...CROP, 0, 0, COLS, ROWS)
   const px = c2.getImageData(0, 0, COLS, ROWS).data
   const data = new Float32Array(COLS * ROWS * S)
-  for (let i = 0; i < COLS * ROWS; i++) {
+  for (let i = 0, o = 0; i < COLS * ROWS; i++) {
     const x = i % COLS, y = (i / COLS) | 0
+    if (!x && y % 24 === 23) await new Promise(r => setTimeout(r)) // in small bites, so a phone stays responsive
     const l = (px[i * 4] * 0.45 + px[i * 4 + 1] * 0.4 + px[i * 4 + 2] * 0.15) / 255
-    data.set([
-      (x + (y % 2) * 0.5) / ROWS - COLS / ROWS / 2, 0.5 - y / ROWS, // every other row is offset half a cell, like a print screen
-      rand(i + 0.5), rand(i + 0.6), rand(i + 0.7), rand(i + 0.8),
-      Math.min(1, Math.pow(Math.max(0, l - 0.02) * 2.1, 0.72)),
-    ], i * S)
+    data[o++] = (x + (y % 2) * 0.5) / ROWS - COLS / ROWS / 2 // every other row is offset half a cell, like a print screen
+    data[o++] = 0.5 - y / ROWS
+    data[o++] = rand(i + 0.5); data[o++] = rand(i + 0.6); data[o++] = rand(i + 0.7); data[o++] = rand(i + 0.8)
+    data[o++] = Math.min(1, Math.pow(Math.max(0, l - 0.02) * 2.1, 0.72))
   }
   return data
 })())
@@ -93,7 +93,7 @@ export function Swarm({ state, place }: { state: SwarmState; place: Place }) {
     const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen && !booted) { booted = true; boot() } play() }, { rootMargin: '60%' })
 
     // started on first approach, so a page opened elsewhere pays nothing for it
-    const boot = () => points().then(data => {
+    const boot = () => points().then(async data => {
       if (dead) return
       const ctx = cv.getContext('webgl', { alpha: true, antialias: false })
       if (!ctx) return // the plain photo underneath stays visible
@@ -104,6 +104,10 @@ export function Swarm({ state, place }: { state: SwarmState; place: Place }) {
         ctx.shaderSource(s, src); ctx.compileShader(s); ctx.attachShader(pr, s)
       }
       ctx.linkProgram(pr)
+      // asking for the result too early blocks the page until the driver is done compiling
+      const par = ctx.getExtension('KHR_parallel_shader_compile')
+      while (par && !dead && !ctx.isContextLost() && !ctx.getProgramParameter(pr, par.COMPLETION_STATUS_KHR)) await new Promise(r => setTimeout(r, 30))
+      if (dead) return
       if (!ctx.getProgramParameter(pr, ctx.LINK_STATUS)) { console.error('swarm shader', ctx.getProgramInfoLog(pr)); return }
       ctx.useProgram(pr)
       ctx.bindBuffer(ctx.ARRAY_BUFFER, ctx.createBuffer())
