@@ -1,45 +1,58 @@
 // Browser checks against the built site: npm run build && npm test   (or: npm test -- https://the-live-site)
+// A second word runs only the tests whose name contains it. Until real certificates are in content.ts a build has no
+// certificates section, so that test reports SKIP there; run it against the dev server, which has samples:
+//   npm test -- http://localhost:5173 certificates
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 
-const given = process.argv[2]
+const [given, only] = process.argv.slice(2)
 const server = given ? null : await preview({ preview: { port: 4399, strictPort: true }, logLevel: 'error' })
 const U = given ?? 'http://localhost:4399'
 const browser = await chromium.launch({ channel: 'chrome' })
 let failed = 0
 const errors = []
+/** Waits on the page, not the clock, so a busy machine cannot fail a test: true after three calm reads in a row, false if `tries` run out (15s). */
+const settle = async (p, calm, tries = 100) => { let ok = 0; for (let i = 0; ok < 3 && i < tries; i++) { await p.waitForTimeout(150); ok = await calm() ? ok + 1 : 0 } return ok >= 3 }
+/** Calm when what `read` returns stops changing. */
+const still = (p, read, what) => { let last; return settle(p, async () => { const now = JSON.stringify(await read()); const same = now === last; last = now; return same }).then(ok => { if (!ok) throw new Error(`${what} never came to rest`) }) }
+const wipeDone = async p => { if (!await settle(p, () => p.evaluate(() => getComputedStyle(document.querySelector('.wipe')).visibility === 'hidden'))) throw new Error('the page wipe never left the screen') }
+const scrollDone = p => still(p, () => p.evaluate(() => scrollY + [...document.querySelectorAll('.shot')].map(e => e.getBoundingClientRect().top).join()), 'the scroll')
+const opacity = p => p.evaluate(() => { let o = 1; for (let e = document.activeElement; e; e = e.parentElement) o *= +getComputedStyle(e).opacity; return o })
+
+/** The page is there, its fonts are in, and nothing is still moving. */
+const ready = async p => { await p.waitForFunction(() => document.fonts.status === 'loaded' && !!document.querySelector('main'), null, { timeout: 30000 }); await scrollDone(p) }
 const open = async (path = '/', opts = {}) => {
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 810 }, ...opts })).newPage()
   page.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push(m.text()) })
   page.on('pageerror', e => errors.push(e.message))
   await page.goto(U + path)
-  await page.waitForTimeout(1200)
+  await ready(page)
   return page
 }
 const test = async (name, fn) => {
-  try { await fn(); console.log('PASS', name) } catch (e) { failed++; console.log('FAIL', name, '\n    ', e.message.split('\n').slice(0, 4).join(' ')) }
+  if (only && !name.includes(only)) return
+  try { console.log(await fn() === 'skip' ? 'SKIP' : 'PASS', name) } catch (e) { failed++; console.log('FAIL', name, '\n    ', e.message.split('\n').slice(0, 4).join(' ')) }
 }
 const y = p => p.evaluate(() => Math.round(scrollY))
-const opacity = p => p.evaluate(() => { let o = 1; for (let e = document.activeElement; e; e = e.parentElement) o *= +getComputedStyle(e).opacity; return o })
 
 await test('keys scroll the page', async () => {
   const p = await open()
-  await p.keyboard.press('PageDown'); await p.waitForTimeout(900)
+  await p.keyboard.press('PageDown'); await scrollDone(p)
   assert.ok(await y(p) > 300)
 })
 await test('section link updates the address and Back returns', async () => {
   const p = await open()
-  await p.click('nav >> text=About'); await p.waitForTimeout(2200)
+  await p.click('nav >> text=About'); await scrollDone(p)
   assert.equal(new URL(p.url()).hash, '#about'); assert.ok(await y(p) > 3000)
-  await p.goBack(); await p.waitForTimeout(800)
+  await p.goBack(); await scrollDone(p)
   assert.equal(await y(p), 0)
 })
 await test('reload keeps your place', async () => {
   const p = await open('/#about')
-  await p.mouse.wheel(0, 300); await p.waitForTimeout(1500)
+  await p.mouse.wheel(0, 300); await scrollDone(p)
   const before = await y(p)
-  await p.reload(); await p.waitForTimeout(1200)
+  await p.reload(); await ready(p)
   assert.ok(before > 3000 && Math.abs(await y(p) - before) < 5, `${before} -> ${await y(p)}`)
 })
 await test('skip link moves focus without a page change', async () => {
@@ -55,7 +68,7 @@ await test('every focused control is visible', async () => {
   const n = await p.evaluate(() => [...document.querySelectorAll('main :is(a,button):not([tabindex="-1"])')].filter(e => e.offsetParent).length)
   await p.focus('.header nav a:last-child')
   for (let i = 0; i < n; i++) {
-    await p.keyboard.press('Tab'); await p.waitForTimeout(1250)
+    await p.keyboard.press('Tab'); await scrollDone(p); await p.waitForTimeout(500) // the fade-up
     const what = await p.evaluate(() => document.activeElement.textContent.slice(0, 40))
     assert.ok(await opacity(p) > 0.6, `${what}: opacity ${await opacity(p)}`)
     assert.ok(await p.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight }), `${what}: off screen`)
@@ -66,9 +79,9 @@ await test('Back during the page change lands on the right page', async () => {
   for (const wait of [0, 120, 250, 400, 600]) {
     await p.evaluate(() => document.querySelector('.proj .btn').click()); await p.waitForTimeout(wait)
     if (new URL(p.url()).pathname !== '/') await p.evaluate(() => history.back())
-    await p.waitForTimeout(1500)
+    await wipeDone(p)
     assert.equal(await p.evaluate(() => (location.pathname === '/') === !!document.querySelector('.story')), true, `after ${wait}ms`)
-    if (new URL(p.url()).pathname !== '/') { await p.evaluate(() => history.back()); await p.waitForTimeout(1200) }
+    if (new URL(p.url()).pathname !== '/') { await p.evaluate(() => history.back()); await wipeDone(p) }
   }
 })
 await test('a cancelled swipe stays on the case', async () => {
@@ -86,6 +99,7 @@ await test('a cancelled swipe stays on the case', async () => {
 await test('reduced motion: nothing in the intro overlaps', async () => {
   for (const viewport of [{ width: 1440, height: 810 }, { width: 390, height: 844 }]) {
     const p = await open('/', { viewport, reducedMotion: 'reduce' })
+    await p.waitForSelector('.story[data-motion="false"]') // the plain layout is in
     const hit = await p.evaluate(() => {
       const r = ['.hero__name', '.hero__side', '.hero__photo', '.say'].map(s => [s, document.querySelector(s).getBoundingClientRect()])
       return r.flatMap(([a, x], i) => r.slice(i + 1).filter(([, z]) => x.left < z.right - 1 && z.left < x.right - 1 && x.top < z.bottom - 1 && z.top < x.bottom - 1).map(([b]) => a + b))
@@ -99,10 +113,58 @@ await test('projects stay centred and uncut after a resize', async () => {
     await p.setViewportSize({ width, height }); await p.waitForTimeout(600)
     for (let i = 0; i < 6; i++) {
       await p.evaluate(i => { const w = document.querySelector('.work'); scrollTo(0, w.offsetTop - innerHeight + (i + 1.3) * w.offsetHeight / 6.6) }, i)
-      await p.waitForTimeout(900)
-      const r = await p.evaluate(i => ['.shot', '.proj__info'].map(s => { const b = document.querySelectorAll(s)[i].getBoundingClientRect(); return [b.top, b.bottom, (b.top + b.bottom) / 2 - innerHeight / 2] }), i)
-      for (const [top, bottom, off] of r) assert.ok(top >= 0 && bottom <= height && Math.abs(off) < 3, `project ${i + 1} at ${width}x${height}: ${r}`)
+      const read = () => p.evaluate(i => ['.shot', '.proj__info'].map(s => { const b = document.querySelectorAll(s)[i].getBoundingClientRect(); return [b.top, b.bottom, (b.top + b.bottom) / 2 - innerHeight / 2] }), i)
+      const good = r => r.every(([top, bottom, off]) => top >= 0 && bottom <= height && Math.abs(off) < 3)
+      await settle(p, async () => good(await read()), 40) // the scroll scenes re-measure a moment after a resize; the assert below reports it if they never do
+      const r = await read()
+      assert.ok(good(r), `project ${i + 1} at ${width}x${height}: ${r}`)
     }
+  }
+})
+await test('certificates leave from the box, land clear of each other, and stay readable on small screens', async () => {
+  const cards = p => p.evaluate(() => [...document.querySelectorAll('.cert')].map(e => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e), m = new DOMMatrix(cs.transform); return [r.left, r.top, r.right, r.bottom, +cs.opacity, Math.hypot(m.a, m.b)] })) // last is its scale: the box it is drawn in also grows with its tilt
+  const to = async (p, k) => { await p.evaluate(k => { const e = document.querySelector('.certs'); scrollTo(0, e.offsetTop + (e.offsetHeight - innerHeight) * k) }, k); await still(p, () => cards(p), 'the certificates') }
+  for (const [width, height] of [[1280, 640], [1440, 810], [1920, 1080]]) {
+    const p = await open('/', { viewport: { width, height } })
+    if (!await p.$('.certs')) return 'skip' // no certificates in content.ts yet: the section is not rendered
+    await to(p, 0)
+    await p.waitForFunction(() => document.querySelector('.box').dataset.box, null, { timeout: 60000 })
+    assert.equal(await p.evaluate(() => document.querySelector('.box').dataset.box), 'on', 'the box did not start')
+    assert.ok((await cards(p)).every(c => c[4] === 0), 'certificates show before the lid opens')
+    // in flight: a certificate that has only just left is still small, and must be over the box, not beside it
+    const box = await p.evaluate(() => { const r = document.querySelector('.box').getBoundingClientRect(); return [r.left + r.width * 0.15, r.top + r.height * 0.15, r.right - r.width * 0.15, r.bottom - r.height * 0.05] })
+    const seen = new Set()
+    for (let k = 0.3; k < 0.62; k += 0.015) {
+      await to(p, k)
+      for (const [i, [l, t, r, b, o, scale]] of (await cards(p)).entries()) if (o > 0.2 && scale < 0.5) {
+        const x = (l + r) / 2, y = (t + b) / 2
+        assert.ok(x > box[0] && x < box[2] && y > box[1] && y < box[3], `certificate ${i + 1} is leaving at (${Math.round(x)}, ${Math.round(y)}), outside the box ${box.map(Math.round)}, at ${width}x${height}`)
+        seen.add(i)
+      }
+    }
+    assert.ok(seen.size >= 3, `saw only ${seen.size} certificates leaving the box at ${width}x${height}`)
+    await to(p, 1)
+    const out = await cards(p)
+    for (const [i, [l, t, r, b, o]] of out.entries()) {
+      assert.ok(o === 1 && l >= 0 && t >= 0 && r <= width && b <= height, `certificate ${i + 1} at ${width}x${height}: ${[l, t, r, b, o].map(Math.round)}`)
+      for (const [j, [l2, t2, r2, b2]] of out.entries()) assert.ok(j <= i || l >= r2 || l2 >= r || t >= b2 || t2 >= b, `certificates ${i + 1} and ${j + 1} overlap at ${width}x${height}`)
+    }
+    // landed: every one can be clicked on its picture, and the pictures are one size and big enough to tell apart
+    assert.ok(await p.evaluate(() => [...document.querySelectorAll('.cert a')].every(a => { const r = a.querySelector('img').getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('a') === a })), `a landed certificate cannot be clicked at ${width}x${height}`)
+    const tall = await p.evaluate(() => [...document.querySelectorAll('.cert img')].map(e => Math.round(e.getBoundingClientRect().height)))
+    assert.ok(Math.min(...tall) >= 60 && Math.max(...tall) - Math.min(...tall) <= 2, `certificate pictures at ${width}x${height} are ${tall} px tall`)
+    await p.context().close()
+  }
+  // too small for the pinned scene (a phone either way up): the box, then a plain grid with pictures a readable size
+  for (const [width, height] of [[844, 390], [390, 844]]) {
+    const p = await open('/', { viewport: { width, height } })
+    assert.notEqual(await p.evaluate(() => getComputedStyle(document.querySelector('.certs__stage')).position), 'sticky', `the scene is pinned at ${width}x${height}`)
+    await p.evaluate(() => document.querySelectorAll('.cert')[4].scrollIntoView({ block: 'center' }))
+    await still(p, () => cards(p), 'the certificates')
+    const [l, t, r, b, o] = (await cards(p))[4]
+    assert.ok(o > 0.9 && b - t >= 120 && l >= 0 && r <= width, `certificate 5 at ${width}x${height}: ${[l, t, r, b, o].map(Math.round)}`)
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `sideways scroll at ${width}x${height}`)
+    await p.context().close()
   }
 })
 await test('no sideways scroll, project text clear of its screenshot', async () => {

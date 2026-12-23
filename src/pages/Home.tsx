@@ -4,6 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Lenis from 'lenis'
 import { archive, certificates, highlights, projects, roles, site, toolkit } from '../content'
 import { Link, caseHref } from '../router'
+import { CoolBox, type BoxState } from '../CoolBox'
 import { Swarm, type Place, type SwarmState } from '../Swarm'
 import { scrollToId, scroller } from '../scroll'
 import { rich, useClock, useReduced } from '../shared'
@@ -18,8 +19,25 @@ const LINKEDIN = site.socials.find(s => s.label === 'LinkedIn')!.href
 const bigRepos = archive.filter(a => a.image), otherRepos = archive.filter(a => !a.image)
 /** Where a toolkit entry was used: the case study if there is one, else the repo. */
 const seenAt = (title: string) => { const p = projects.find(x => x.title === title); return p ? { to: caseHref(p) } : { href: archive.find(x => x.title === title)!.href } }
+/* shortcut: blank stand-ins so the box can be seen working under `npm run dev`; a build never includes them.
+   Delete once the real certificates are in content.ts. ?certs=7 in the address changes how many there are.
+   Two have long captions and one is upright, as real ones will. */
+const sample = (n: number, upright: boolean) => {
+  const [w, h] = upright ? [300, 424] : [424, 300]
+  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#fbfaf6"/><rect x="12" y="12" width="${w - 24}" height="${h - 24}" fill="none" stroke="#2443f0" stroke-width="4"/><rect x="${w / 2 - 80}" y="52" width="160" height="12" fill="#0e0e0e"/><g fill="#0e0e0e" opacity=".22"><rect x="${w / 2 - 110}" y="104" width="220" height="7"/><rect x="${w / 2 - 90}" y="128" width="180" height="7"/><rect x="${w / 2 - 100}" y="152" width="200" height="7"/></g><circle cx="${w - 74}" cy="${h - 68}" r="20" fill="#2443f0"/><text x="40" y="${h - 50}" font-family="sans-serif" font-size="22" font-weight="700" fill="#0e0e0e">Sample ${n}</text></svg>`)}`
+}
+const certs = certificates.length || !import.meta.env.DEV ? certificates
+  : Array.from({ length: Number(new URLSearchParams(location.search).get('certs')) || 10 }, (_, i) => ({
+    title: i === 1 || i === 6 ? `Sample ${i + 1}, with a long title of the kind real certificates have` : `Certificate ${i + 1}`,
+    issuer: i === 1 ? 'A sample issuer with a long name' : 'Sample', year: '2026', image: sample(i + 1, i === 3),
+  }))
+/** Where the certificates get a pinned screen of their own: wide and tall enough for the box with cards either side.
+    Everywhere else the box opens as it passes and the cards flow under it. Home.css uses the same query. */
+const PINNED = '(min-aspect-ratio: 1001/1000) and (min-width: 60rem) and (min-height: 36rem)'
 /** Work scene, in units of --unit (Home.css): the stage locks at LOCK, then one project per unit, then a short hold. */
 const LOCK = 100 / 90, HOLD = 0.6
+/** How far down the box's canvas the open mouth of the case sits, once the camera has stepped back. */
+const MOUTH = 0.64
 
 /** `*accent*` text split into words, so each can light up on its own. */
 const Words = ({ text }: { text: string }) =>
@@ -40,11 +58,12 @@ export default function Home() {
   const [copied, setCopied] = useState(false)
   const [intro] = useState<SwarmState>(() => ({ burst: 0, back: 0, out: 0 }))
   const [end] = useState<SwarmState>(() => ({ burst: 1, back: 0, out: 0 }))
+  const [box] = useState<BoxState>(() => ({ turn: 0.5, open: 0, out: 0 }))
 
   useEffect(() => {
     const land = () => { if (location.hash && history.state?.y == null) scrollToId(location.hash.slice(1), true) }
     // `reduced` is false for one render while hydrating; ask the browser too, so no scroll story starts and is torn down
-    if (reduced || matchMedia('(prefers-reduced-motion: reduce)').matches) { Object.assign(intro, { burst: 0, back: 0, out: 0 }); end.burst = 0; land(); return }
+    if (reduced || matchMedia('(prefers-reduced-motion: reduce)').matches) { Object.assign(intro, { burst: 0, back: 0, out: 0 }); end.burst = 0; Object.assign(box, { turn: 0.5, open: 1, out: 0 }); land(); return }
     end.burst = 1
 
     gsap.registerPlugin(ScrollTrigger)
@@ -110,6 +129,49 @@ export default function Home() {
       })
       tl.set({}, {}, N + HOLD)
 
+      // Certificates: the latches flip, the lid lifts, and the certificates fly out of the box to their places.
+      const stage = q('.certs__stage')[0] as HTMLElement | undefined
+      if (stage) {
+        const boxEl = q('.box')[0] as HTMLElement, cards = q('.cert') as HTMLElement[], links = q('.cert a'), n = cards.length
+        /** A point in an element, measured from the stage and blind to transforms (so nothing it measures may be placed with one). */
+        const at = (el: HTMLElement, fy = 0.5) => {
+          let x = el.offsetWidth / 2, y = el.offsetHeight * fy
+          for (let e: HTMLElement | null = el; e && e !== stage; e = e.offsetParent as HTMLElement | null) { x += e.offsetLeft; y += e.offsetTop }
+          return [x, y]
+        }
+        const fromBox = (axis: 0 | 1) => (_: number, el: HTMLElement) => at(boxEl, MOUTH)[axis] - at(el)[axis]
+        /** When each card leaves: in reading order, but on the right the outer card goes before the inner one, so neither flies through the other. */
+        const leave = (i: number) => (i % 4 === 2 && i + 1 < n ? i + 1 : i % 4 === 3 ? i - 1 : i) * 0.12
+        const mm = gsap.matchMedia()
+        mm.add(PINNED, () => {
+          gsap.set(cards, { opacity: 0 })
+          gsap.set(q('.cert h3, .cert p'), { opacity: 0 }) // the picture flies alone; its words come in as it lands, not across the black case
+          gsap.set(links, { pointerEvents: 'none' }) // nothing to click until it has landed
+          scene('.certs', 'top top', 'bottom bottom')
+            .fromTo(box, { open: 0, turn: 0.3 }, { open: 1, turn: 0.66, duration: 1.3 }, 0) // latches to about 0.4, then the lid
+            .fromTo(box, { out: 0 }, { out: 1, duration: (n - 1) * 0.12 + 0.3 }, 1)
+            .fromTo(cards, { x: fromBox(0), y: fromBox(1), scale: 0.3, rotation: i => (i % 2 ? 16 : -16) + i },
+              { x: 0, y: 0, scale: 1, rotation: 0, duration: 0.6, ease: 'power2.out', stagger: leave }, 1)
+            .fromTo(cards, { opacity: 0 }, { opacity: 1, duration: 0.03, stagger: leave }, 1) // solid while it is still over the box
+            .fromTo(q('.cert h3'), { opacity: 0 }, { opacity: 1, duration: 0.2, stagger: leave }, 1.4)
+            .fromTo(q('.cert p'), { opacity: 0 }, { opacity: 1, duration: 0.2, stagger: leave }, 1.4)
+            .set(links, { pointerEvents: 'auto', stagger: leave }, 1.6)
+            .to({}, { duration: 0.35 })
+        })
+        // no room for that: once the whole box is on screen it opens on the way up, and when the lid is most of the way the first row
+        // drops out from behind it. One timeline, so that order holds at every size. The other rows fade up as usual.
+        // (The second condition only makes this run again when a phone is turned, since the first row changes.)
+        mm.add({ flow: `not all and ${PINNED}`, tall: '(orientation: portrait)' }, c => {
+          if (!c.conditions!.flow) return
+          const first = cards.filter(card => card.offsetTop === cards[0].offsetTop)
+          gsap.set(first, { translate: 'none', transition: 'none' }) // off the general fade-up, which would fight the scrub
+          gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: boxEl, start: 'bottom bottom', end: 'top 4%', scrub: true, invalidateOnRefresh: true } })
+            .fromTo(box, { open: 0, turn: 0.3 }, { open: 1, turn: 0.66, duration: 0.65 }, 0)
+            .fromTo(box, { out: 0 }, { out: 1, duration: 0.5 }, 0.5)
+            .fromTo(first, { y: () => -boxEl.offsetHeight * 0.4, scale: 0.6, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.45, ease: 'power2.out', stagger: 0.04 }, 0.5)
+        })
+      }
+
       // 3. Repos: the blue sheet flattens as it rises.
       gsap.fromTo(q('.repos'), { '--curve': 1 }, { '--curve': 0, ease: 'none', scrollTrigger: { trigger: q('.repos')[0], start: 'top bottom', end: 'top 15%', scrub: true } })
 
@@ -128,7 +190,7 @@ export default function Home() {
     tone()
     document.fonts.ready.then(() => ScrollTrigger.refresh())
     return () => { rise.disconnect(); ctx.revert(); head.removeAttribute('style'); head.classList.remove('is-away'); gsap.ticker.remove(raf); lenis.destroy(); scroller.lenis = null }
-  }, [reduced, intro, end])
+  }, [reduced, intro, end, box])
 
   /** Tabbing to a project that is off stage scrolls it on. */
   const showProject = (i: number) => {
@@ -142,6 +204,8 @@ export default function Home() {
     const el = e.target as HTMLElement, lenis = scroller.lenis
     if (!lenis || !el.matches('a:focus-visible, button:focus-visible') || el.closest('.work')) return
     if (el.closest('.contact')) return scrollToId('contact', true)
+    const certs = el.closest<HTMLElement>('.certs')
+    if (certs && matchMedia(PINNED).matches) return lenis.scrollTo(certs.offsetTop + certs.offsetHeight - innerHeight, { immediate: true, force: true }) // the end of that scene, where every certificate is out
     if (el.closest('.intro')) return scrollToId('top', true)
     const r = el.getBoundingClientRect()
     if (r.top < 80 || r.bottom > innerHeight * 0.65) lenis.scrollTo(scrollY + r.top - innerHeight * 0.4, { immediate: true, force: true })
@@ -229,20 +293,25 @@ export default function Home() {
         </ul>
       </section>
 
-      {certificates.length > 0 && (
-        <section className="certs" aria-labelledby="certs-h">
-          <h2 className="head rise" id="certs-h">Certificates</h2>
-          <ul>
-            {certificates.map(c => (
-              <li key={c.title} className="cert rise">
-                <a href={c.image} target="_blank" rel="noreferrer">
-                  <img src={c.image} alt="" loading="lazy" />
-                  <h3>{c.title}</h3>
-                  <p>{c.issuer} · {c.year}<span className="sr-only"> (opens the certificate in a new tab)</span></p>
-                </a>
-              </li>
-            ))}
-          </ul>
+      {certs.length > 0 && (
+        <section className="certs" id="certs" aria-labelledby="certs-h">
+          <div className="certs__stage stage">
+            <h2 className="head rise" id="certs-h">Certificates</h2>
+            <div className="box">
+              <CoolBox state={box} onFail={() => scroller.lenis && ScrollTrigger.refresh()} />
+            </div>
+            <ul>
+              {certs.map(c => (
+                <li key={c.image} className="cert rise">
+                  <a href={c.image} target="_blank" rel="noreferrer" title={c.title}>
+                    <img src={c.image} alt="" loading="lazy" width={424} height={300} />
+                    <h3>{c.title}</h3>
+                    <p>{c.year} · {c.issuer}<span className="sr-only"> (opens the certificate in a new tab)</span></p>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
       )}
 

@@ -152,4 +152,5 @@ em { font-style: normal; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; }
+  .header--over { background: var(--ink); } /* nothing recolours it section by section here, and half the page is paper */
 }
